@@ -227,6 +227,42 @@ test('記帳提醒（後端）：項目改名會跟著改，已刪除的項目�
   assert.equal(res.metadata.recordReminders.reminders.length, 2);
 });
 
+test('記帳提醒（後端）：「今日不再顯示」存在伺服器，打開頁面時帶得到，隔天換掉', () => {
+  const b = createBackend();
+  b.call('saveRecordReminders', { enabled: true, reminders: [reminder(), reminder({ id: 'rm_b', item: '晚餐' })] });
+  b.call('getInitialData', false);   // 先建好開機資料的伺服器快取：存完之後快取也要跟著換新
+
+  const res = b.call('snoozeRecordReminder', { date: '2026-11-13', key: 'expense:午餐' });
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.metadata.recordReminderSnooze, { date: '2026-11-13', keys: ['expense:午餐'] });
+  b.call('snoozeRecordReminder', { date: '2026-11-13', key: 'expense:晚餐' });
+  b.call('snoozeRecordReminder', { date: '2026-11-13', key: 'expense:午餐' });
+  assert.deepEqual(savedMeta(b).recordReminderSnooze.keys, ['expense:午餐', 'expense:晚餐'], '同一天累加、不重複');
+  assert.deepEqual(b.call('getInitialData', false).settingsMetadata.recordReminderSnooze.keys, ['expense:午餐', 'expense:晚餐'],
+    '開機資料（走快取）就帶得到');
+
+  b.call('saveRecordReminders', { enabled: true, reminders: [reminder()] });
+  assert.equal(savedMeta(b).recordReminderSnooze.keys.length, 2, '儲存提醒設定不會洗掉');
+
+  b.call('snoozeRecordReminder', { date: '2026-11-14', key: 'income:薪資' });
+  assert.deepEqual(savedMeta(b).recordReminderSnooze, { date: '2026-11-14', keys: ['income:薪資'] }, '換日整份換掉，不累積舊資料');
+
+  assert.throws(() => b.call('snoozeRecordReminder', { date: '2026/11/14', key: 'expense:午餐' }), /格式錯誤/);
+  assert.throws(() => b.call('snoozeRecordReminder', { date: '2026-11-14', key: 'transfer:午餐' }), /格式錯誤/);
+  assert.throws(() => b.call('snoozeRecordReminder', { date: '2026-11-14', key: 'expense:' }), /格式錯誤/);
+  assert.throws(() => b.call('snoozeRecordReminder', { date: '2026-11-14', key: 'expense:' + '字'.repeat(61) }), /格式錯誤/);
+  assert.deepEqual(savedMeta(b).recordReminderSnooze.keys, ['income:薪資'], '失敗時不會寫入');
+});
+
+test('記帳提醒（前端）：snoozedKeys 只認今天的伺服器紀錄', () => {
+  const R = loadRules({ recordReminderSnooze: { date: '2026-11-13', keys: ['expense:午餐'] } });
+  const keys = (...a) => Array.from(R.snoozedKeys(...a));   // 沙盒裡建立的陣列換成這邊的，才能 deepEqual
+  assert.deepEqual(keys('2026-11-13'), ['expense:午餐']);
+  assert.deepEqual(keys('2026-11-14'), [], '隔天自動恢復');
+  assert.deepEqual(keys('2026-11-13', null), []);
+  assert.deepEqual(keys('2026-11-13', { recordReminderSnooze: { date: '2026-11-13', keys: 'x' } }), []);
+});
+
 test('記帳提醒（畫面）：提醒卡片有「前往記帳」「關閉」與下方的「今日不再顯示」', () => {
   const html = fs.readFileSync(path.join(DIST, 'Index.html'), 'utf8');
   const modal = html.slice(html.indexOf('id="reminderModal"'));
@@ -368,6 +404,40 @@ test('記帳提醒（開機）：先用舊資料跳出，同步帶回其他裝�
     assert.deepEqual(errors, []);
   } finally {
     if (context) await context.close().catch(() => {});
+    await server.close();
+  }
+});
+
+test('記帳提醒（今日不再顯示）：瀏覽器沒留下任何儲存（Safari 的第三方 iframe）時，重新打開也不再出現', { skip: NO_BROWSER }, async () => {
+  const browser = await web.browser();
+  const server = await reminderServer();
+  const contexts = [];
+  try {
+    const first = await reminderPage(browser);
+    contexts.push(first.context);
+    await first.page.goto(server.url);
+    await first.page.waitForFunction(() => window.__rlog.shown, null, { timeout: 20000 });
+    await first.page.click('#reminderSnoozeBtn');
+    await first.page.waitForFunction(() => !document.getElementById('reminderModal').classList.contains('show'));
+    // 等伺服器存好（寫入回應後 metadata 會帶著這筆）
+    await first.page.waitForFunction(() => {
+      const s = settingsState.metadata && settingsState.metadata.recordReminderSnooze;
+      return Boolean(s && s.keys.indexOf('expense:娛樂') !== -1);
+    }, null, { timeout: 20000 });
+    assert.deepEqual(first.errors, []);
+
+    // 全新的瀏覽器環境：localStorage、IndexedDB 都是空的，等同 Safari 關掉頁面後再打開，或換一台裝置
+    const second = await reminderPage(browser);
+    contexts.push(second.context);
+    await second.page.goto(server.url);
+    await second.page.waitForFunction(() => document.documentElement.classList.contains('boot-ready'), null, { timeout: 20000 });
+    await second.page.waitForTimeout(SYNC_LATENCY + 2000);   // 背景同步回來後也不會補跳
+    assert.equal(await second.page.evaluate(() => window.__rlog.shown), 0, '今天不再跳出');
+    assert.equal(await second.page.evaluate(() => localStorage.getItem('FAST_BOOKKEEPING_REMINDER_SNOOZE_V1')), null, '不是靠這台裝置的紀錄');
+    assert.equal(await second.page.evaluate(() => ReminderPrompt.isSnoozed('expense:娛樂')), true);
+    assert.deepEqual(second.errors, []);
+  } finally {
+    for (const c of contexts) await c.close().catch(() => {});
     await server.close();
   }
 });

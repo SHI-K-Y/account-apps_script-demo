@@ -74,6 +74,7 @@ function apiRoutes_() {
     saveQuickCombos:        { handler: saveQuickCombos_, write: true },
     saveMealSlots:          { handler: saveMealSlots_, form: true, write: true },
     saveRecordReminders:    { handler: saveRecordReminders_, form: true, write: true },
+    snoozeRecordReminder:   { handler: snoozeRecordReminder_, form: true, write: true },
     savePaymentSettingsConfig: { handler: savePaymentSettingsConfig_, write: true },
 
     // 預算

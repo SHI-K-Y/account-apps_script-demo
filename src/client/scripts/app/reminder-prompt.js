@@ -8,7 +8,9 @@
  *     因為放在記憶體裡的資料可能已經過了很久）。頁面一直開著時不會中途跳出來。
  *   - 前往記帳：切到記帳頁的支出／收入、日期設為今天、選好提醒的項目。
  *   - 關閉：這次開啟期間不再出現；重新整理或重新開啟後仍會提醒。
- *   - 今日不再顯示：記在這台裝置，今天之內都不再出現，隔天自動恢復。
+ *   - 今日不再顯示：今天之內都不再出現（所有裝置），隔天自動恢復。同時記在三個地方：這次開啟期間的記憶體、
+ *     這台裝置（localStorage）、伺服器（settings metadata 的 recordReminderSnooze，跟著開機資料帶回來）。
+ *     不能只靠 localStorage：網頁在 Apps Script 的第三方 iframe 裡，Safari／iOS 只保留到關閉頁面為止。
  *   - 同時有多個提醒時一次顯示一張，處理完一張再顯示下一張。
  * 「關閉」「今日不再顯示」以項目為單位（同一個項目有多條提醒規則時共用一張卡片）。
  * ============================================================================= */
@@ -23,6 +25,7 @@ const ReminderPrompt = (function() {
     eager: false,       // 開機的這次檢查：不等背景同步，先用手上的資料判斷
     waitTimer: 0,
     closed: new Set(),  // 這次開啟期間按過「關閉」或「前往記帳」：key@日期
+    snoozed: new Set(), // 這次開啟期間按過「今日不再顯示」：key@日期（伺服器還沒回應、這台裝置又存不了時也有效）
     current: null,
     queue: [],
   };
@@ -61,7 +64,10 @@ const ReminderPrompt = (function() {
   }
 
   function isSnoozed(key) {
-    return LocalCache.getReminderSnooze(todayISO()).indexOf(key) !== -1;
+    const today = todayISO();
+    return st.snoozed.has(key + '@' + today) ||
+      LocalCache.getReminderSnooze(today).indexOf(key) !== -1 ||
+      RecordReminders.snoozedKeys(today).indexOf(key) !== -1;
   }
 
   /** 現在該跳出的提醒；資料還不夠判斷時回傳 null。 */
@@ -207,12 +213,29 @@ const ReminderPrompt = (function() {
   function onSnooze() {
     const r = st.current;
     if (!r) { hide(); return; }
-    st.closed.add(sessionKey(r.key)); // 這台裝置無法儲存時，至少這次開啟期間不再出現
-    const keys = LocalCache.getReminderSnooze(todayISO());
+    const today = todayISO();
+    st.snoozed.add(r.key + '@' + today);
+    const keys = LocalCache.getReminderSnooze(today);
     if (keys.indexOf(r.key) === -1) keys.push(r.key);
-    LocalCache.saveReminderSnooze(todayISO(), keys);
+    LocalCache.saveReminderSnooze(today, keys);
+    saveSnoozeToServer(r, today);
     showToast('今天不會再提醒「' + r.item + '」', 'info');
     advance();
+  }
+
+  /** 存到伺服器：下次打開（換裝置、Safari 清掉 iframe 的儲存）時開機資料就帶得到。 */
+  function saveSnoozeToServer(r, today) {
+    Api.call('snoozeRecordReminder', { date: today, key: r.key })
+      .then(res => {
+        const meta = res && res.metadata;
+        if (!meta) return;
+        settingsState.metadata = meta;
+        if (state.data) state.data.settingsMetadata = meta;
+        LocalCache.saveSettingsMetadata(meta);
+      })
+      .catch(() => {
+        showToast('「今日不再顯示」沒有同步成功，重新打開記帳簿時可能還會提醒「' + r.item + '」', 'error');
+      });
   }
 
   function onGo() {

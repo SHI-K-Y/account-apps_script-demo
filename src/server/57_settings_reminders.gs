@@ -12,10 +12,18 @@
  * weekdays 用 JavaScript 的 getDay()：0 = 週日 … 6 = 週六。monthDay 超過當月天數時以月底為準。
  * note（備註）選填，可以換行，跳出提醒卡片時一起顯示；沒填就不存這個欄位。
  * 「有沒有記」由前端用當月紀錄判斷（見 src/client/scripts/core/reminders.js）；這裡只負責驗證與儲存。
+ *
+ * 提醒卡片的「今日不再顯示」另外存在 recordReminderSnooze：{ date: 'YYYY-MM-DD', keys: ['expense:午餐', …] }。
+ * 不能只存在瀏覽器：網頁跑在 script.google.com 底下的 googleusercontent.com iframe 裡，屬於第三方儲存，
+ * Safari／iOS 會把它分區而且只保留到關閉頁面為止，下次打開就不見了。日期由前端給（使用者當地的今天），
+ * 日期不同就整份換掉，所以不會累積舊資料；放在 recordReminders 之外，儲存提醒設定時才不會被洗掉。
  */
 const RECORD_REMINDER_LIMITS_ = Object.freeze({ MAX_COUNT: 20, NOTE_MAX_LENGTH: 100 });
 const RECORD_REMINDER_REPEATS_ = Object.freeze(['daily', 'weekly', 'monthly']);
 const RECORD_REMINDER_ID_RE_ = /^[A-Za-z0-9_-]{1,40}$/;
+const RECORD_REMINDER_SNOOZE_DATE_RE_ = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const RECORD_REMINDER_SNOOZE_KEY_RE_ = /^(expense|income):[^\n]{1,60}$/;
+const RECORD_REMINDER_SNOOZE_MAX_KEYS_ = 40;
 
 function normalizeRecordReminders_(config, options, existing) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('記帳提醒資料格式錯誤。');
@@ -97,6 +105,32 @@ function saveRecordReminders_(config) {
       simpleOptions: updated.simple,
       metadata: updated.metadata,
     };
+  });
+}
+
+/** 提醒卡片的「今日不再顯示」：form = { date: 'YYYY-MM-DD', key: 'expense:午餐' }。 */
+function snoozeRecordReminder_(form) {
+  const date = String(form.date == null ? '' : form.date);
+  const key = String(form.key == null ? '' : form.key);
+  if (!RECORD_REMINDER_SNOOZE_DATE_RE_.test(date) || !RECORD_REMINDER_SNOOZE_KEY_RE_.test(key)) {
+    throw new Error('資料格式錯誤，請重新整理頁面後再試一次。');
+  }
+  return withDocumentLock_(function () {
+    const ss = getSpreadsheet_();
+    const meta = getSettingsMetadata_(ss);
+    const prev = meta.recordReminderSnooze;
+    const keys = prev && prev.date === date && Array.isArray(prev.keys)
+      ? prev.keys.filter(function (k) { return typeof k === 'string' && RECORD_REMINDER_SNOOZE_KEY_RE_.test(k); })
+      : [];
+    if (keys.indexOf(key) === -1) keys.push(key);
+    meta.recordReminderSnooze = { date: date, keys: keys.slice(-RECORD_REMINDER_SNOOZE_MAX_KEYS_) };
+
+    if (!saveSettingsMetadata_(meta, ss)) throw new Error('儲存失敗，請稍後再試。');
+
+    // 開機資料（伺服器快取與備援快照）跟著換新，下次打開時頁面內嵌的設定資料就帶得到
+    const updated = readAllOptionsData_(ss, true);
+    updateBootSnapshotOptions_(updated);
+    return { ok: true, snooze: meta.recordReminderSnooze, metadata: updated.metadata };
   });
 }
 

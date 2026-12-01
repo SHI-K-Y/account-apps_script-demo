@@ -371,7 +371,8 @@ const LocalCache = (function() {
       try { localStorage.setItem(this.KEY_FX_HINT_HIDDEN, iso || ''); } catch (e) {}
     },
 
-    /* 記帳提醒「今日不再顯示」：{ date, keys }，日期不是今天就視為沒有（隔天自動恢復）。 */
+    /* 記帳提醒「今日不再顯示」：{ date, keys }，日期不是今天就視為沒有（隔天自動恢復）。
+     * 只是這台裝置的備份：Safari 不會保留第三方 iframe 的 localStorage，主要靠伺服器那份（app/reminder-prompt.js）。 */
     KEY_REMINDER_SNOOZE: 'FAST_BOOKKEEPING_REMINDER_SNOOZE_V1',
     getReminderSnooze: function(todayISO) {
       const data = this._getJson(this.KEY_REMINDER_SNOOZE);

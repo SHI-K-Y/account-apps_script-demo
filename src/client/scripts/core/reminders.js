@@ -146,6 +146,13 @@ const RecordReminders = (function() {
   /** 同一個項目的提醒共用一張卡片；「關閉」「今日不再顯示」也以項目為單位。 */
   function itemKey(r) { return r.type + ':' + r.item; }
 
+  /** 存在伺服器（settings metadata 的 recordReminderSnooze）的「今日不再顯示」：日期不是 todayISO 就是空的。 */
+  function snoozedKeys(todayISO, meta) {
+    const saved = meta !== undefined ? meta : metadata();
+    const s = saved && saved.recordReminderSnooze;
+    return s && s.date === todayISO && Array.isArray(s.keys) ? s.keys.slice() : [];
+  }
+
   return {
     WEEKDAYS: WEEKDAYS,
     TYPE_LABELS: TYPE_LABELS,
@@ -159,5 +166,6 @@ const RecordReminders = (function() {
     weekdayText: weekdayText,
     scheduleText: scheduleText,
     itemKey: itemKey,
+    snoozedKeys: snoozedKeys,
   };
 })();
