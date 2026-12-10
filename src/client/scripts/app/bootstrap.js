@@ -6,7 +6,7 @@
  * 也不等 DOMContentLoaded。三段之間讓出主執行緒（瀏覽器可以繪製、處理點擊、繼續解析）；第一段之後等首屏那一幀畫完
  * （BootPhase.nextFrame）才做第二段：
  *
- *   第一段（首屏）：日期、支出面板的選項與鍵盤、今日總花費、最近支出前 8 筆、月份選單（目前月份）
+ *   第一段（首屏）：留言板、日期、支出面板的選項與鍵盤、今日總花費、最近支出前 8 筆、月份選單（目前月份）
  *                   → 送出背景同步 → __boot.done() 移除載入畫面
  *   第二段：收入面板（選項、鍵盤）、最近收入、完整的月份選單、次要的事件綁定、提醒卡片判斷、
  *           各模組用 BootPhase.later() 登記的工作
@@ -49,6 +49,7 @@ const AppBoot = (function() {
     initDynamicHeader();
     bindTabs();
     bindStaticEvents();
+    Memo.start();
     buildKeypad('expenseKeypad', 'expense');
     renderAmount('expense');
     ['expenseDate', 'incomeDate'].forEach(id => {

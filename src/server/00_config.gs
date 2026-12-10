@@ -6,6 +6,8 @@ const CONFIG = Object.freeze({
   BUDGET_SHEET: '_預算設定',
   // 淨資產快照（F06）：過完的月份一列一個月，由每日維護觸發器寫入（34_net_worth.gs）
   NET_WORTH_SHEET: '_資產快照',
+  // 記帳頁的留言板（25_memo.gs）：整本記帳簿共用一份
+  MEMO_SHEET: '_留言板',
   SETTLEMENT_SHEETS: Object.freeze(['對帳系統', '結帳系統']),
   MIN_DATA_ROW: 5,
   MAX_DATA_ROW: 1004,
@@ -37,6 +39,7 @@ const CONFIG = Object.freeze({
     // 月底預估（F06）：本月的前三個月的精簡支出明細，鍵是本月
     FORECAST_HISTORY_PREFIX: 'FORECAST_HISTORY_V1_',
     DOGET_CONFIG: 'DOGET_CONFIG_V1',
+    MEMO: 'MEMO_V1',
     // 試算表 ID（P10）：指令碼屬性 SPREADSHEET_ID 的快取，寫入時和選項一起一次 getAll 讀回，不用每次讀屬性
     SPREADSHEET_ID: 'SPREADSHEET_ID_V1',
     // 已標記「月份彙總需要重建」的月份（P10）：指令碼屬性 SUMMARY_DIRTY 的鏡像，已標記的月份不用再讀寫屬性

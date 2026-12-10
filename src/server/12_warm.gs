@@ -11,6 +11,7 @@
  *   charts      本月圖表（CHARTS_<本月>）與月底預估用的前三個月明細（FORECAST_HISTORY_<本月>，F06）
  *   netWorth    淨資產歷史（NET_WORTH：從 _資產快照 讀，F06）
  *   fxLedgers   國外帳簿清單（FX_LEDGERS）
+ *   memo        記帳頁的留言板（MEMO）
  *   config      doGet 設定（DOGET_CONFIG：允許名單、圖示、網址），存活時間撐到下一次預熱
  * 每一步都在文件鎖內做，是為了不和記帳寫入交錯：寫入會就地更新明細快取，
  * 預熱若在寫入前讀了工作表、寫入後才存回快取，就會把舊資料蓋回去。
@@ -99,6 +100,8 @@ function runWarmCaches_() {
     scriptCache_().remove(CONFIG.CACHE_KEYS.FX_LEDGERS);
     getFxLedgers_(false);
   });
+
+  step('memo', function () { refreshMemoCache_(ss); });
 
   step('config', function () { refreshDoGetConfig_(CONFIG.WARM_DOGET_CONFIG_TTL); });
 

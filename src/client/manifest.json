@@ -26,7 +26,8 @@
     "24-reminders.css",
     "25-info-tip.css",
     "26-motion-overrides.css",
-    "27-state-flash.css"
+    "27-state-flash.css",
+    "28-memo.css"
   ],
   "layerOrder": [
     "boot",
@@ -65,7 +66,8 @@
     "24-reminders.css": "components",
     "25-info-tip.css": "components",
     "26-motion-overrides.css": "overrides",
-    "27-state-flash.css": "overrides"
+    "27-state-flash.css": "overrides",
+    "28-memo.css": "components"
   },
   "scripts": [
     "core/boot-phase.js",
@@ -101,6 +103,7 @@
     "bookkeeping/submit.js",
     "bookkeeping/recent.js",
     "bookkeeping/record-modals.js",
+    "bookkeeping/memo.js",
     "core/feedback.js",
     "budget/budget-view.js",
     "app/router.js",

@@ -179,6 +179,7 @@ function applyPageSwitch(page) {
     ForeignPage.onLeave();
   }
 
+  if (page === 'bookkeeping') Memo.onEnter();
   if (page === 'overview' && !overviewLoaded) {
     loadOverview(false, { defer: PageWork.defer });
   }

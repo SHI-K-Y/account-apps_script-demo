@@ -9,7 +9,7 @@ const APP_TITLE_ = '我的記帳';
 const INCLUDABLE_FILES_ = Object.freeze(['style', 'app', 'assets']);
 
 /**
- * 回傳記帳網頁（P09）：所有需要的快取（啟動資料、本月明細、預算設定、月初餘額、doGet 設定）用一次 getAll 讀齊，
+ * 回傳記帳網頁（P09）：所有需要的快取（啟動資料、本月明細、預算設定、月初餘額、留言板、doGet 設定）用一次 getAll 讀齊，
  * 絕不開試算表——預算需要的快取沒命中時，啟動資料不帶 budget、標示 budgetPending，交給前端的背景同步補上。
  * 偵錯：網址加 ?timing=1，或指令碼屬性 DEBUG_DOGET_TIMING=1（執行 setup() 後生效），各階段耗時會印到「執行項目」的紀錄；
  * 這個頁面之後的每個 API 呼叫也會印 [api-timing]（見 05_api.gs）。
@@ -75,7 +75,7 @@ function readDoGetSnapshot_() {
   const K = CONFIG.CACHE_KEYS;
   const monthKey = K.MONTH_DATA_PREFIX + today.month;
   const openingKey = K.BUDGET_OPENING_PREFIX + today.month;
-  const got = cacheGetAllMixed_([K.BOOT_JSON, monthKey], [K.DOGET_CONFIG, K.BUDGET_CONFIG, openingKey, K.BOOT_SNAPSHOT_STAMP]);
+  const got = cacheGetAllMixed_([K.BOOT_JSON, monthKey], [K.DOGET_CONFIG, K.BUDGET_CONFIG, openingKey, K.BOOT_SNAPSHOT_STAMP, K.MEMO]);
 
   let config = null;
   try { config = got.plain[K.DOGET_CONFIG] ? JSON.parse(got.plain[K.DOGET_CONFIG]) : null; } catch (e) { config = null; }
@@ -90,6 +90,7 @@ function readDoGetSnapshot_() {
     monthData: got.large[monthKey],
     budgetConfigJson: got.plain[K.BUDGET_CONFIG],
     openingJson: got.plain[openingKey],
+    memo: parseMemoCache_(got.plain[K.MEMO]),
     snapshotStamp: Number(got.plain[K.BOOT_SNAPSHOT_STAMP]) || 0,
     snapshotDue: false,
     bootForSnapshot: null,
@@ -183,8 +184,13 @@ function buildDoGetBootJson_(snap) {
     snap.snapshotDue = true;
     snap.bootForSnapshot = boot;
   }
-  // 開了計時：讓前端之後的 API 呼叫都帶 timing（只放在這次的頁面裡，不寫進快照）
-  const json = sanitizeJsonForScriptTag_(JSON.stringify(snap.debugTiming ? Object.assign({}, boot, { debugTiming: true }) : boot));
+  // 只放在這次的頁面裡、不寫進備援快照的欄位：
+  //   memo         留言板（25_memo.gs）；快取沒有就不帶，前端自己呼叫 getMemo
+  //   debugTiming  開了計時：讓前端之後的 API 呼叫都帶 timing
+  const pageOnly = {};
+  if (snap.memo) pageOnly.memo = snap.memo;
+  if (snap.debugTiming) pageOnly.debugTiming = true;
+  const json = sanitizeJsonForScriptTag_(JSON.stringify(Object.assign({}, boot, pageOnly)));
   snap.bootBytes = json.length;
   return json;
 }

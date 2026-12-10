@@ -136,6 +136,7 @@ function bindStaticEvents() {
     closeCalendar('income');
     const month = getMonth();
     setLoading(true);
+    Memo.sync(true);
     Api.server
       .withSuccessHandler(data => {
         state.data = data;

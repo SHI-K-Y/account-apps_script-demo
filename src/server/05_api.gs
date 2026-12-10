@@ -48,6 +48,10 @@ function apiRoutes_() {
     createNewMonthSheet:    { handler: createNewMonthSheet_, write: true },
     searchRecords:          { handler: searchRecords_ },
 
+    // 留言板
+    getMemo:                { handler: getMemo_ },
+    saveMemo:               { handler: saveMemo_, form: true, write: true },
+
     // 總覽與圖表
     getAssetOverview:       { handler: getAssetOverview_ },
     getOverviewCharts:      { handler: getOverviewCharts_ },
@@ -133,7 +137,7 @@ function resolveApiRequest_(request) {
 const BATCH_READ_ACTIONS_ = Object.freeze([
   'getInitialData', 'getRecentRecords', 'getFullRecords', 'searchRecords', 'getCreditCardRecords',
   'getAssetOverview', 'getOverviewCharts', 'getSettingsOptions',
-  'getFxLedgers', 'getFxLedgerData', 'getFxRates', 'getBudgetSettings', 'getOpLog', 'getNetWorthHistory',
+  'getFxLedgers', 'getFxLedgerData', 'getFxRates', 'getBudgetSettings', 'getOpLog', 'getNetWorthHistory', 'getMemo',
 ]);
 const BATCH_READ_MAX_ = 8;
 

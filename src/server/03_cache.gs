@@ -181,6 +181,7 @@ function invalidateAllCaches_() {
       CONFIG.CACHE_KEYS.OPTIONS_SIMPLE,
       CONFIG.CACHE_KEYS.BUDGET_CONFIG,
       CONFIG.CACHE_KEYS.NET_WORTH,
+      CONFIG.CACHE_KEYS.MEMO,
       CONFIG.CACHE_KEYS.FORECAST_HISTORY_PREFIX + budgetToday_().month,
     ];
     const props = scriptProps_();

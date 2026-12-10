@@ -37,6 +37,14 @@
         <button id="fxTripHintClose" class="fx-trip-hint-close" type="button" title="今天不再顯示" aria-label="今天不再顯示旅行提示"><i class="ph ph-x" aria-hidden="true" data-icon="x"></i></button>
       </div>
 
+      <section class="memo card" aria-labelledby="memoTitle">
+        <div class="memo-head">
+          <h2 id="memoTitle" class="memo-title">留言板</h2>
+          <span id="memoStatus" class="memo-status"></span>
+        </div>
+        <textarea id="memoText" class="note-input memo-input" rows="1" maxlength="5000" autocomplete="off" aria-labelledby="memoTitle" aria-describedby="memoStatus"></textarea>
+      </section>
+
       <section id="expensePanel" class="panel active">
         <div class="entry card">
           <div class="sec">

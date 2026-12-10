@@ -1,7 +1,7 @@
 /* =============================================================================
  * LocalCache — 瀏覽器端快取（P12：先顯示、再更新）
  * -----------------------------------------------------------------------------
- * 大型資料（開機資料、各月紀錄、總覽、對帳、圖表、預算設定、設定 metadata、卡面、國外帳簿）存在 IndexedDB
+ * 大型資料（開機資料、各月紀錄、總覽、對帳、圖表、預算設定、設定 metadata、卡面、國外帳簿、留言板）存在 IndexedDB
  * （core/kv-store.js），localStorage 只放小型偏好（項目偏好、選單開關、國外帳簿偏好、提醒「今日不再顯示」）。
  *
  *   - 讀取是同步的：開機時（這個檔案一執行）就把 IndexedDB 整份讀進記憶體，之後的 get* 直接讀記憶體，
@@ -258,6 +258,10 @@ const LocalCache = (function() {
         if (e && !e.s) setEntry(k, Object.assign({}, e, { s: true }));
       });
     },
+
+    /** 留言板（bookkeeping/memo.js）：{ text 畫面上的, base 伺服器上 rev 那一版, rev }；text 和 base 不同表示還沒送出。 */
+    getMemo: () => value('memo'),
+    saveMemo: memo => put('memo', memo),
 
     getSettingsMetadata: () => value('meta'),
 
